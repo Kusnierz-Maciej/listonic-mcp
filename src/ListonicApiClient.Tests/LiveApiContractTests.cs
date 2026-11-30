@@ -10,7 +10,7 @@ namespace ListonicApiClient.Tests;
 /// <summary>
 /// Pins the Listonic API behaviours this server's logic DEPENDS ON (docs/API-NOTES.md). If one of these
 /// fails in the nightly contract check, the matching code path needs revisiting — each test names it.
-/// Read-only except for one self-created "[test] " list, deleted in finally.
+/// Read-only except for the "[test] " lists some tests create, each deleted in its finally.
 /// </summary>
 [Category("LiveApi")]
 [NotInParallel(LiveApi.Serial)]
@@ -27,6 +27,17 @@ public class LiveApiContractTests
 
     [After(HookType.Class)]
     public static Task SweepAfter() => LiveApi.SweepTestListsAsync();
+
+    // ─── Preflight (LiveApi.SweepOnceAtStartAsync) ─────────────────────────────────────────────────
+
+    [Test]
+    public async Task Credentials_AreConfigured()
+    {
+        // The class hook already fails every live class without them; this names the reason in the report.
+        var (email, password) = ApiClientFactory.RequireCredentials();
+        await Assert.That(email).IsNotEmpty();
+        await Assert.That(password).IsNotEmpty();
+    }
 
     // ─── Login (ListonicLogin.Classify, OAuth sign-in validation) ─────────────────────────────────
 

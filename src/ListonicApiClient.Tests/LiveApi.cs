@@ -21,11 +21,19 @@ internal static class LiveApi
     private static readonly Lazy<Task> StartSweep = new(SweepTestListsAsync);
 
     /// <summary>
-    /// Crash recovery: removes "[test] " lists left by a crashed or cancelled PREVIOUS run. Runs once per
-    /// test run, from whichever live class starts first — later classes run after earlier ones have
-    /// cleaned up (classes are serial), so sweeping again would be redundant.
+    /// Preflight, then crash recovery. Preflight: the test account's credentials are set and not blank
+    /// (<see cref="ApiClientFactory.RequireCredentials"/>) — checked on every call, so without them every live
+    /// class fails at once with that one reason and nothing calls the API. Not fail-fast: with credentials, a
+    /// broken contract still lets the rest of the run report theirs.
+    /// Then removes "[test] " lists left by a crashed or cancelled PREVIOUS run, once per test run, from
+    /// whichever live class starts first — later classes run after earlier ones have cleaned up (classes are
+    /// serial), so sweeping again would be redundant.
     /// </summary>
-    public static Task SweepOnceAtStartAsync() => StartSweep.Value;
+    public static Task SweepOnceAtStartAsync()
+    {
+        ApiClientFactory.RequireCredentials();
+        return StartSweep.Value;
+    }
 
     /// <summary>
     /// Deletes every list whose name starts with <see cref="TestPrefix"/> — the normal after-class cleanup.
@@ -33,6 +41,9 @@ internal static class LiveApi
     /// </summary>
     public static async Task SweepTestListsAsync()
     {
+        if (!ApiClientFactory.HasCredentials)
+            return; // the preflight already failed every live class with the reason; nothing ran, nothing to clean
+
         var api = ApiClientFactory.Api;
         var lists = await api.GetListsAsync(new GetListsRequest { IncludeShares = true });
         foreach (var list in lists.Where(l => l.Name.StartsWith(TestPrefix, StringComparison.Ordinal)))
