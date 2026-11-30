@@ -12,6 +12,7 @@ public static class ScenarioRegistry
         new LoginProbeScenario(),
         new RoundtripScenario(),
         new CategoryAssignScenario(),
+        new WebLoginScenario(),
     ];
 
     public static IScenario? Find(string name) =>

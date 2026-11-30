@@ -2,9 +2,10 @@
   // Write guard for the Listonic web app (https://app.listonic.com) in the MCP-driven Chrome: blocks every
   // non-GET request to any listonic.com host — the API (api.listonic.com) and the app's own origin, where a
   // Next.js app may send writes as POSTs ("server actions") — so browsing the real account can't add, tick,
-  // rename or delete anything by accident. Install it AFTER signing in (sign-in and token refresh are POSTs too)
-  // and again after every navigation or reload; check with `() => window.__guard ? 'on' : 'off'`.
-  // Not covered: WebSocket messages and sendBeacon — see docs/RECON.md.
+  // rename or delete anything by accident. Pass this file's contents as navigate_page(initScript=…) on every full
+  // navigation or reload, so it's on before the app's own start-up requests (evaluate_script after the load is too
+  // late). Sign in first (sandbox `web-login`): token refresh is a POST too. Check with `() => window.__guard`.
+  // Not covered: WebSocket messages and sendBeacon (the app uses neither, 2026-11-30) — see docs/RECON.md.
   if (window.__guard) return "guard already on, blocked so far: " + window.__guard.blocked.length;
   const g = window.__guard = { blocked: [] };
   const listonic = (u) => {
