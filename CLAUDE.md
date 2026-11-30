@@ -53,7 +53,8 @@ dump directory at the end — read the `.http` files there to analyse the issue.
   `Listonic__Password` env vars.
 - Add a probe by implementing `IScenario` (in `Scenarios/`) and registering it in `ScenarioRegistry`.
   Each scenario carries a WHAT/WHY/FOUND doc header. Read-only: `dump-lists`, `dump-items`,
-  `dump-categories`, `tools-smoke`. `login-probe` touches no data (run sparingly). `roundtrip` and
+  `dump-categories`, `tools-smoke`. `login-probe` and `web-login` (signs the test account in for the web app in
+  Chrome, docs/RECON.md) touch no data; run `login-probe` sparingly. `roundtrip` and
   `category-assign` write, but only to a `[test] …` list they create and delete.
 - The dump handler is attached innermost on both the API and login clients via the optional
   `configureClient` hook on `AddListonicApiClient`, so it captures each physical send — including the
@@ -61,7 +62,8 @@ dump directory at the end — read the `.http` files there to analyse the issue.
 - Dumps contain **live tokens and passwords**; `out/` is gitignored and must never be committed.
 
 For a flow the client can't send yet — or a walk-through of the Listonic web app in Chrome (Chrome DevTools MCP,
-write guard `tools/chrome/guard.js`) — follow [`docs/RECON.md`](docs/RECON.md).
+sign-in with the sandbox `web-login`, write guard `tools/chrome/guard.js` as `initScript`) — follow
+[`docs/RECON.md`](docs/RECON.md). `get_network_request` prints request headers (bearer tokens) inline.
 
 ### Safety
 

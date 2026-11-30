@@ -71,6 +71,13 @@ find more is in [RECON.md](RECON.md).
 | `refresh_token` in the login response | every login (Authentication above) | the server logs in again on a `401` instead |
 | `GET /lists?includeItems=true` | `GetListsRequest` | lists with their items in one call; `get_lists` doesn't ask for items |
 | Item `Description` (a note) on add/PATCH | `AddItem_*` live tests | stored and returned; no tool sets it ("notes on items" are not supported) |
+| `POST /lists/{id}/multipleitems` `{Items: […]}`, `DELETE /lists/{id}/multipleitems` | web app code [static], 2026-11-30 | batch add / delete in one call; `add_items` / `delete_items` send one call per item. Probe before using |
+| `POST /lists/{id}/items/checkall?direction=` | web app code [static] | tick / untick every item |
+| `POST /lists/{id}/items/customsort`, `/lists/{id}/source`, `/lists/{id}/badges/{badge}`, `/lists/templates` | web app code [static]; templates [wire] | ordering, list origin, badges, starter templates |
+| `/lists/{id}/shares`, `/friends`, `/linkshares/{id}` (+ `/accept`), `button.listonic.com/api/shoppinglists/links/{id}` | web app code [static] | sharing; "not supported" by the tools today |
+| `POST /anonymousaccount`, `loginextended?provider=refresh_token\|magic\|google\|facebook`, `/loginmagic`, `/account/register` | web app [wire] (anonymous, password) and code [static] | the web app signs in anonymously first, then merges (`autoMerge=1`) on sign-in |
+| `GET /account/profile`, `GET /categoryicons`, `GET /prompter` | web app [wire], 2026-11-30 | profile, category icons, suggestions |
+| `X-Last-Version` request / response header on `GET /lists`, `GET /lists/{id}/items` | web app code [static] | incremental refresh (the app polls; no WebSocket) |
 | `GET /lists?archive=true` | `DeletedList_IsGoneFromApi_EvenWithArchive` | archived lists; a trashed list isn't among them |
 
 ## Contracts guarded by live tests

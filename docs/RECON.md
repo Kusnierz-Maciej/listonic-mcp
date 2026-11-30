@@ -42,7 +42,7 @@ found isn't recorded; everything in API-NOTES since then is sandbox-verified.
 
 ## Driving the web app (method 2)
 
-**Status: set up, not tried yet (2026-11-30).** The first walk-through fills in "First walk-through" below.
+**Status: works (first walk-through 2026-11-30).** Findings below.
 
 Setup: `chrome-devtools` in the gitignored `.mcp.json` (`npx -y chrome-devtools-mcp@latest`; 1.14.0 on 2026-11-30),
 then restart Claude Code and approve the server. It starts its own Chrome with a persistent profile
@@ -52,34 +52,57 @@ then restart Claude Code and approve the server. It starts its own Chrome with a
 { "mcpServers": { "chrome-devtools": { "command": "npx", "args": ["-y", "chrome-devtools-mcp@latest"] } } }
 ```
 
-- **Sign in: the user, by hand**, in the window the MCP opened (`new_page https://app.listonic.com/en/`), once:
-  the profile keeps the sign-in. Claude never types the password. Afterwards check it's the expected account
-  (the lists match `get_lists`), because the profile keeps whatever account signed in last.
-- **Write guard:** `evaluate_script` with [`tools/chrome/guard.js`](../tools/chrome/guard.js) right after sign-in
-  and after **every** navigation or reload (a client-side route change keeps it; a full load drops it). It blocks
-  every non-GET request to any `listonic.com` host — the API and the app's own origin (Next.js server actions are
-  POSTs to the page) — and records them in `window.__guard.blocked`. Check with
-  `() => window.__guard ? 'on' : 'off'`. Sign-in and token refresh are POSTs too: if the app signs out mid-session,
-  remove the guard (reload), let the user sign in, then install it again.
+**Signing in** (the test account from the live tests' user-secrets; nobody types the password):
+
+1. `dotnet run --project src/Listonic.Sandbox -- web-login`: one login on the client, then writes
+   `src/Listonic.Sandbox/out/<run>/web-login.js` (owner-only) and a copy of `guard.js` next to it.
+2. `new_page https://app.listonic.com/en` (or navigate there), then `evaluate_script(sourcePath=…/web-login.js)` in
+   the default function format; it answers `injected (token expires in 86400 s) …`. **Delete the file** right after.
+3. Navigate to `https://app.listonic.com/en` **with the guard as `initScript`** (below). Check the account: the
+   sidebar shows the test e-mail and the lists match `get_lists`. The profile keeps this sign-in for the next session
+   (the token lasts 24 h; after that the app refreshes it, which the guard blocks: run `web-login` again).
+
+Why injection, not the app's form: on a first visit the app creates an **anonymous account** (`POST
+/anonymousaccount`, then a login as it), and its sign-in posts to `loginextended?…&autoMerge=1`, which could merge
+that account into the test account. The app decides who is signed in **from the `ls.authorizationData` cookie on
+`.app.listonic.com`**: on every load it deletes a host-only copy (legacy clean-up) and, without the domain cookie,
+goes anonymous. `web-login.js` sets that cookie exactly like the app (`domain=.app.listonic.com; secure;
+samesite=lax`), plus `localStorage["auth-persist"]`, and clears the cached profile. Details in the scenario's header.
+
+- **Write guard, from the first byte:** pass the contents of [`tools/chrome/guard.js`](../tools/chrome/guard.js) as
+  `navigate_page(initScript=…)` on **every** full navigation or reload (it applies to that one navigation).
+  Installing it with `evaluate_script` after the load is too late for the app's start-up requests — on 2026-11-30 the
+  anonymous-account POSTs went out before it. A client-side route change keeps it. It blocks every non-GET request to
+  any `listonic.com` host — the API and the app's own origin — and records them in `window.__guard.blocked`; check
+  with `() => window.__guard`. Verified 2026-11-30: ticking an item on a `[test] ` list was blocked
+  (`PATCH /lists/{id}/items/{itemId}`), the server kept it unticked.
+- **Writes are delayed and optimistic:** the app shows a change at once and sends it **about 2 s later**. A blocked
+  write still looks done in the app until a reload. Wait a few seconds before reading `window.__guard.blocked` or the
+  server.
 - **Clicking:** a normal DOM, so `take_snapshot` and click by `uid`; typing with `fill` / `type_text`.
-- **Capture:** `list_network_requests` (filter to `listonic`), then `get_network_request(requestFilePath,
-  responseFilePath)` for **every** API request of the flow, into `tools/recon/captures/<date> <flow>/` (gitignored,
-  inside the workspace — the MCP refuses paths outside the session's start dir).
+- **Capture:** `list_network_requests` (filter to `xhr`/`fetch`), then `get_network_request(requestFilePath,
+  responseFilePath)` into `tools/recon/captures/<date> <flow>/` (gitignored, inside the workspace — the MCP refuses
+  paths outside the session's start dir). **It still prints every request header inline, `Authorization` bearer
+  included** — only bodies go to the files. Don't call it on authenticated requests when the token matters; the test
+  account's 24 h token is the accepted exposure.
 - **Then** write a sandbox scenario that replays the calls through the client, with a WHAT/WHY/FOUND header.
 
-### First walk-through (to do)
+### First walk-through (2026-11-30)
 
-Check and write down here, dated:
+- [x] **Hosts:** the app calls the same `https://api.listonic.com/api` as this client [wire], with the same public
+      client credentials (`clientauthorization` header, `client_id=listonicv2`) and extra headers `Version: web:4.0.0`,
+      `DeviceId`, `Culture`, `LCode`. Plus `app.listonic.com/_next/data/…` (page data, GET) and
+      `button.listonic.com/api/shoppinglists/links/{id}` [static]. No Next.js `/api` routes.
+- [x] **Bot check:** none seen; injection is used anyway (anonymous-account merge, above).
+- [x] **Live sync:** none. No WebSocket, SignalR or Firestore traffic; the `EventSource`/Firestore/`sendBeacon` hits
+      in the bundle are Sentry and the Firebase SDK. Lists refresh by polling with `X-Last-Version`. The guard covers
+      every write path the app uses.
+- [x] **Guard:** blocks the app's writes — when installed through `initScript` (above).
+- [x] **Endpoints the app has and we don't:** in API-NOTES → "Seen, not used" (batch add/delete, check-all, sort,
+      sharing, friends, refresh-token login).
 
-- [ ] Which hosts the app calls (`api.listonic.com` like the client? a Next.js `/api` route? both?) and with which
-      `client_id`.
-- [ ] Whether sign-in hits a bot check (if so: sign in headless and inject the token the way the app stores it,
-      as apcoa does).
-- [ ] Whether the app keeps a **WebSocket / SignalR** connection for live sync. **The guard doesn't cover WebSocket
-      messages or `sendBeacon`**: if it does, extend the guard before clicking anything that could write.
-- [ ] That the guard really blocks: try one harmless write (e.g. tick an item on a `[test] ` list made in the
-      sandbox) and check it shows in `window.__guard.blocked` and not in the app after a reload.
-- [ ] Endpoints and parameters the app uses that we don't → "Seen, not used" in API-NOTES.
+App code for this walk-through: `tools/recon/work/web/2026-11-30/` (gitignored; `curl` the chunks listed in the
+page's `<script>` tags).
 
 ## HAR from the user (method 3)
 
