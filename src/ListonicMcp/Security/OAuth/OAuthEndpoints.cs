@@ -112,8 +112,9 @@ public static class OAuthEndpoints
         var password = F("listonic_password");
 
         // The page's script submits in the background (Accept: application/json) and gets JSON back: an error
-        // message it shows above the untouched form, or the redirect URL it navigates to. Nothing typed is ever
-        // sent back. A plain form POST (JavaScript off) gets the HTML form again, with only the email kept.
+        // message it shows under its field (or above the form) without touching the fields, or the redirect URL it
+        // navigates to. Nothing typed is ever sent back. A plain form POST (JavaScript off) gets the HTML form
+        // again, with only the email kept.
         var wantsJson = ctx.Request.Headers.Accept.Any(a => a?.Contains("application/json", StringComparison.OrdinalIgnoreCase) == true);
 
         // field: which part of the form the error belongs to, so the page shows it under that field —
@@ -326,20 +327,24 @@ public static class OAuthEndpoints
             <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
             <link rel="apple-touch-icon" href="/apple-touch-icon.png">
             <style>
-              /* Service brand colours — the only per-service part of this page (framework guideline §5.2). */
-              :root{--brand:#1f9d3a;--brand-hover:#198232;--brand-tint:rgba(31,157,58,.1)}
+              /* Service brand colours — the only per-service part of this page (framework guideline §5.2).
+                 White on the Listonic green is 3.5:1 (below AA), so text on filled brand surfaces uses dark
+                 --brand-ink (4.9:1; hover is lighter, 5.9:1) and brand-coloured text on light surfaces a darker
+                 shade, --brand-text (5.5:1 on white). The brand colour itself stays. */
+              :root{--brand:#1f9d3a;--brand-hover:#25ad44;--brand-ink:#06200e;--brand-text:#167a2d;
+                    --brand-tint:rgba(31,157,58,.1)}
               body{font-family:system-ui,sans-serif;background:#f4f5f7;margin:0;padding:2rem;color:#1a1a2e}
               .card{max-width:24rem;margin:3rem auto;background:#fff;border-radius:12px;padding:1.75rem;
                     box-shadow:0 2px 12px rgba(0,0,0,.08)}
               h1{font-size:1.2rem;margin:0 0 1rem} label{display:block;margin:.75rem 0 .25rem;font-size:.85rem;font-weight:600}
               input{width:100%;box-sizing:border-box;padding:.6rem;border:1px solid #cbd0d8;border-radius:8px;font-size:1rem;
                     background:#fff;color:#1a1a2e}
-              button{margin-top:1.25rem;width:100%;padding:.7rem;border:0;border-radius:8px;background:var(--brand);color:#fff;
+              button{margin-top:1.25rem;width:100%;padding:.7rem;border:0;border-radius:8px;background:var(--brand);color:var(--brand-ink);
                      font-size:1rem;font-weight:600;cursor:pointer} button:hover{background:var(--brand-hover)}
               button:disabled{opacity:.65;cursor:progress} input:read-only{opacity:.65}
               .secret{position:relative} .secret input{padding-right:4.5rem}
               button.reveal{position:absolute;right:.35rem;top:50%;transform:translateY(-50%);margin:0;width:auto;
-                            padding:.3rem .65rem;font-size:.78rem;font-weight:600;background:transparent;color:var(--brand);
+                            padding:.3rem .65rem;font-size:.78rem;font-weight:600;background:transparent;color:var(--brand-text);
                             border-radius:6px}
               button.reveal:hover{background:var(--brand-tint)}
               button.reveal:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
@@ -354,8 +359,8 @@ public static class OAuthEndpoints
                 .card{background:#1a1d27;box-shadow:0 2px 12px rgba(0,0,0,.4)}
                 input{background:#0f1117;color:#e6e8ee;border-color:#3a3f4b}
                 input::placeholder{color:#8b90a0}
-                :root{--brand:#2bb24c;--brand-hover:#3cc45d;--brand-tint:rgba(60,196,93,.15)}
-                button.reveal{color:var(--brand-hover)}
+                /* ink on brand 6.2:1, on hover 7.6:1; brand text on the dark field 8.3:1 */
+                :root{--brand:#2bb24c;--brand-hover:#3cc45d;--brand-text:#3cc45d;--brand-tint:rgba(60,196,93,.15)}
                 .error{background:#3a1b1d;color:#f3b4b4}
                 .field-error{color:#f3b4b4}
                 input[aria-invalid=true]{border-color:#f97066;box-shadow:0 0 0 1px #f97066}
