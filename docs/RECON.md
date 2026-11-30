@@ -98,8 +98,9 @@ samesite=lax`), plus `localStorage["auth-persist"]`, and clears the cached profi
       in the bundle are Sentry and the Firebase SDK. Lists refresh by polling with `X-Last-Version`. The guard covers
       every write path the app uses.
 - [x] **Guard:** blocks the app's writes — when installed through `initScript` (above).
-- [x] **Endpoints the app has and we don't:** in API-NOTES → "Seen, not used" (batch add/delete, check-all, sort,
-      sharing, friends, refresh-token login).
+- [x] **Endpoints the app has and we don't:** in API-NOTES → "Seen, not used" (check-all, sort,
+      sharing, friends, refresh-token login). The batch add/delete (`multipleitems`) found here were probed with the
+      sandbox `batch-items` and now back `add_items` / `delete_items`.
 
 App code for this walk-through: `tools/recon/work/web/2026-11-30/` (gitignored; `curl` the chunks listed in the
 page's `<script>` tags).

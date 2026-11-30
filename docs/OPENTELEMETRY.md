@@ -56,7 +56,7 @@ Each trace is built from four span sources:
 | ASP.NET Core instrumentation | incoming request (root) — tagged `user.email`; unhandled exceptions recorded. Static icons and `/.well-known/*` are not traced. `/mcp` requests are named after their MCP message, e.g. `POST /mcp [tools/call get_items]`, `POST /mcp [tools/list]`, `POST /mcp [notifications/initialized]` — from the `Mcp-Method` / `Mcp-Name` headers when the client sends them (2026-07-28 Streamable HTTP), else from the parsed JSON-RPC message (`McpSpanNames`; an OTel processor re-applies the name after the instrumentation resets it to `{method} {route}`). The SSE `GET` and session `DELETE` keep `GET /mcp/` / `DELETE /mcp/`. |
 | `Experimental.ModelContextProtocol` (MCP SDK) | one per JSON-RPC request, e.g. `tools/call get_items` — tagged `gen_ai.tool.name`, `mcp.method.name`, `mcp.session.id` |
 | `System.Net.Http` (.NET built-in) | each outbound Listonic API call (query strings redacted, the .NET default) |
-| `Listonic` (app) | `listonic.login` — only on a token-cache miss, so it shows when (and how often) the server really logs in. **Phase spans** inside tools, so the backend calls of each step group together: `listonic.items.add`, `listonic.items.update`, `listonic.items.lookup`, `listonic.items.delete`, `listonic.items.reread`, `listonic.list.reread`, `listonic.verify_list_exists` |
+| `Listonic` (app) | `listonic.login` — only on a token-cache miss, so it shows when (and how often) the server really logs in. **Phase spans** inside tools, so the backend calls of each step group together: add_items `listonic.items.lookup` → `listonic.items.add` (one batch call) → `listonic.items.reread`; edit_items `listonic.items.update` → `listonic.items.reread`; delete_items `listonic.items.lookup` → `listonic.items.delete` (one batch call; on a refused batch also the re-read and the retry); get_items `listonic.verify_list_exists` (empty result only); rename_list `listonic.verify_list_exists` → `listonic.list.reread` |
 
 **Business tags** on the tool span (`listonic.*`):
 
@@ -68,7 +68,7 @@ Each trace is built from four span sources:
 | `items.count` | items requested (writes) / returned (get_items) |
 | `items.unchecked`, `items.checked` | get_items |
 | `items.names` | add/edit/delete: the item names (first 20) |
-| `items.ids`, `items.affected` | add/edit/delete: ids actually written (first 20) and how many |
+| `items.ids`, `items.affected` | add/edit/delete: ids written (first 20) and how many — for add_items the ids of the new rows found on the re-read (the batch add returns none) |
 | `items.missing` | delete_items: ids not on the list (nothing deleted for them) |
 | `items.ticked`, `items.unticked`, `items.renamed`, `items.quantity_changed` | edit_items: what kind of change |
 | `outcome` | every tool |

@@ -34,7 +34,9 @@ full. Last verified with a real account on 2026-11-27 (`login-probe`, `roundtrip
 | `GET /lists/{id}/items` | `Checked` is `0`/`1`; `Amount` is a **string** (may use `,` or `.` and spaces) — `""` when added without a quantity, `"0"` after clearing; `Unit` is free text. Names keep Unicode (Polish letters) |
 | `POST /lists/{id}/items` `{ name, amount, unit, … }` | `201` with the item (`Id`, `Amount` as string, `Checked: 0`, `CategoryId` auto-assigned, `Creator`) and a `Location` header |
 | `PATCH /lists/{id}/items/{itemId}` | partial update; omitted fields stay as they are; `amount` sent as a string; `amount 0` + `unit ""` clears the quantity. Unknown item → `404` |
-| `DELETE /lists/{id}/items/{itemId}` | permanent. **Unknown item → `200` with no body** (silent) — `delete_items` checks ids against the list first |
+| `DELETE /lists/{id}/items/{itemId}` | permanent. **Unknown item → `200` with no body** (silent) |
+| `POST /lists/{id}/multipleitems` `{ "Items": [ { name, amount, unit } … ] }` | batch add (`add_items`): **`200` with an empty body — no ids**, so the tool re-reads the list and takes the ids that weren't there before. Field names in either case; amounts stored as sent. Empty `Items` → `400`; unknown list → `404`. 60 items in one call worked (2026-11-30, `batch-items`) |
+| `DELETE /lists/{id}/multipleitems` `["id", …]` | batch delete (`delete_items`): body is a **plain JSON array** of ids (numbers or strings; `{"Items":…}`, `{"Ids":…}`, `[{"Id":…}]` → `400`). **All or nothing**: an id not on this list (unknown, or another list's) → `400` "Items with following ids were not found: …", nothing deleted. Empty array → `400`; **unknown list → silent `200`** — `delete_items` checks ids against the list first |
 
 Encodings are handled by `ZeroOneBoolConverter` and `DecimalStringConverter`.
 
@@ -71,7 +73,6 @@ find more is in [RECON.md](RECON.md).
 | `refresh_token` in the login response | every login (Authentication above) | the server logs in again on a `401` instead |
 | `GET /lists?includeItems=true` | `GetListsRequest` | lists with their items in one call; `get_lists` doesn't ask for items |
 | Item `Description` (a note) on add/PATCH | `AddItem_*` live tests | stored and returned; no tool sets it ("notes on items" are not supported) |
-| `POST /lists/{id}/multipleitems` `{Items: […]}`, `DELETE /lists/{id}/multipleitems` | web app code [static], 2026-11-30 | batch add / delete in one call; `add_items` / `delete_items` send one call per item. Probe before using |
 | `POST /lists/{id}/items/checkall?direction=` | web app code [static] | tick / untick every item |
 | `POST /lists/{id}/items/customsort`, `/lists/{id}/source`, `/lists/{id}/badges/{badge}`, `/lists/templates` | web app code [static]; templates [wire] | ordering, list origin, badges, starter templates |
 | `/lists/{id}/shares`, `/friends`, `/linkshares/{id}` (+ `/accept`), `button.listonic.com/api/shoppinglists/links/{id}` | web app code [static] | sharing; "not supported" by the tools today |
@@ -92,13 +93,15 @@ all `[test] ` lists are swept once when the run starts (crash recovery) and afte
 | Wrong password / unknown email → 400 "Unauthorized token" | `ListonicLogin.Classify` | `Login_WrongPassword_…`, `Login_UnknownEmail_…` |
 | Invalid token → 401 | re-login in `ListonicAuthHandler` | `InvalidBearerToken_Is401` |
 | Unknown list: GET 404, items 200 [], rename 200, delete 404 | `get_items`, `rename_list`, `delete_list`, error mapping | `GetList_UnknownId_…`, `GetItems_UnknownList_…`, `RenameList_UnknownId_…`, `DeleteList_UnknownId_…` |
-| Unknown item: PATCH 404, DELETE silent 200 | `edit_items`, `delete_items` | `UnknownItem_PatchIs404_DeleteIsSilent200` |
+| Unknown item: PATCH 404, DELETE silent 200 | `edit_items`; single-item calls in tests and the sandbox | `UnknownItem_PatchIs404_DeleteIsSilent200` |
 | Deleted list is gone from the API | `delete_list` wording | `DeletedList_IsGoneFromApi_EvenWithArchive` |
 | New list: Id + Name in response, one share, owner | `create_list`, `get_lists` private/shared | `NewList_IsPrivate_OneShare_Owned_WithName` |
 | Counts and shares populated | `get_lists` unchecked count | `GetLists_WithIncludeShares_PopulatesCountsAndShares` |
 | Add returns id, amount as string, unchecked | `add_items` | `AddItem_ReturnsFullItem_…`, `AddItem_*` |
 | No amount = "", clear = "0"/"", Unicode names | `FormatItem`, `edit_items` | `ItemQuantity_…` |
 | Partial PATCH keeps other fields; check/rename/amount/unit | `edit_items` | `UpdateItem_*` |
+| Batch add: `200` without ids, every item stored; unknown list `404` | `add_items` (re-read to find the new rows) | `AddItemsBatch_Is200WithoutIds_…` |
+| Batch delete: all or nothing, unknown id → `400` "…were not found…" | `delete_items` (only ids on the list; re-read + retry once on that 400) | `DeleteItemsBatch_AllOrNothing_UnknownIdIs400NotFound` |
 | Delete / rename / create / get list; rename read back by `GET /lists/{id}` | list tools | `DeleteList_*`, `RenameList_*`, `CreateList_*`, `GetList_*` |
 
 ## Client-side rate limit

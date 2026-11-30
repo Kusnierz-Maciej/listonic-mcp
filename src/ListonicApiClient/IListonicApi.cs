@@ -43,6 +43,13 @@ public interface IListonicApi
     [Post("/lists/{listId}/items")]
     Task<ShoppingItem> AddItemAsync(string listId, [Body] AddItemRequest request, CancellationToken ct = default);
 
+    /// <summary>
+    /// Adds several items in one call. Answers <c>200</c> with an <b>empty body</b> — no ids: re-read the list to find
+    /// the new rows. Empty batch → <c>400</c>; unknown list → <c>404</c> (probed 2026-11-30, <c>batch-items</c>).
+    /// </summary>
+    [Post("/lists/{listId}/multipleitems")]
+    Task AddItemsAsync(string listId, [Body] AddItemsRequest request, CancellationToken ct = default);
+
     /// <summary>Partially updates an item (PATCH semantics). Null fields in <see cref="UpdateItemRequest"/> are omitted and existing values are preserved.</summary>
     [Patch("/lists/{listId}/items/{itemId}")]
     Task UpdateItemAsync(string listId, string itemId, [Body] UpdateItemRequest request, CancellationToken ct = default);
@@ -50,6 +57,14 @@ public interface IListonicApi
     /// <summary>Permanently removes an item from the list.</summary>
     [Delete("/lists/{listId}/items/{itemId}")]
     Task DeleteItemAsync(string listId, string itemId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Permanently removes several items in one call; the body is a JSON array of item ids. <b>All or nothing</b>: any
+    /// id not on this list → <c>400</c> "Items with following ids were not found: …" and nothing is deleted. Unknown
+    /// list → silent <c>200</c> (probed 2026-11-30, <c>batch-items</c>).
+    /// </summary>
+    [Delete("/lists/{listId}/multipleitems")]
+    Task DeleteItemsAsync(string listId, [Body] IReadOnlyList<string> itemIds, CancellationToken ct = default);
 
     /// <summary>Returns basic account info for the authenticated user.</summary>
     [Get("/account/userinfo")]

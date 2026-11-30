@@ -13,15 +13,17 @@ Not affiliated with or endorsed by Listonic.
 |---|---|
 | `get_lists` | All shopping lists (own and shared) with their IDs |
 | `get_items` | Items on a list — `[ ]` still to buy first, then `[x]` bought |
-| `add_items` | Add one or many items in a single call |
+| `add_items` | Add one or many items — one batch call to Listonic |
 | `edit_items` | Tick off / untick, rename, or change quantity (batched) |
-| `delete_items` | Permanently remove items |
+| `delete_items` | Permanently remove one or many items — one batch call to Listonic |
 | `create_list` | Create a new, empty list |
 | `rename_list` | Rename a list |
 | `delete_list` | Move a list to the Listonic trash |
 
 Reads are marked read-only and deletes destructive, so clients can auto-approve the former and ask before
-the latter.
+the latter. `add_items` and `delete_items` send all their items to Listonic in one batch call (plus reading the list
+around it), so a long shopping list goes in at once instead of item by item; the calls each tool makes are listed in
+[`docs/MCP-TOOLS.md`](docs/MCP-TOOLS.md#calls-to-listonic-per-tool).
 
 **Prompts** — shortcuts you pick yourself (slash commands in Claude Code, the "+" menu in claude.ai); they
 never run on their own, and the `list` argument autocompletes from your lists:

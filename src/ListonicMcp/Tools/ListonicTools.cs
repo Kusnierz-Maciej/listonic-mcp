@@ -3,6 +3,7 @@ using ListonicApiClient.Models.Items;
 using ListonicApiClient.Models.Lists;
 using ListonicApiClient;
 using ModelContextProtocol.Server;
+using Refit;
 
 namespace ListonicMcp.Tools;
 
@@ -111,37 +112,59 @@ public sealed class ListonicTools(IListonicApi api, ILogger<ListonicTools> logge
         TagList(listId, listName);
         ListonicTelemetry.Tag(ListonicTelemetry.Tags.ItemsCount, items.Count);
         ListonicTelemetry.Tag(ListonicTelemetry.Tags.ItemNames, ListonicTelemetry.Capped(items.Select(i => i.Name)));
-        var addedIds = new List<string>();
-        using (ListonicTelemetry.Phase("listonic.items.add", (ListonicTelemetry.Tags.ItemsCount, items.Count)))
+        if (items.Count == 0)
         {
-            foreach (var item in items)
-            {
-                var result = await api.AddItemAsync(listId, new AddItemRequest
-                {
-                    Name = item.Name,
-                    Quantity = item.Amount,
-                    Unit = item.Unit,
-                }, ct);
-                addedIds.Add(result.Id);
-            }
+            ListonicTelemetry.Outcome("added");
+            return "No items added.";
         }
 
-        ListonicTelemetry.Tag(ListonicTelemetry.Tags.ItemsAffected, addedIds.Count);
-        ListonicTelemetry.Tag(ListonicTelemetry.Tags.ItemIds, ListonicTelemetry.Capped(addedIds));
-        ListonicTelemetry.Outcome("added");
-        logger.LogInformation("add_items [{ListId}] {ListName}: added {Count} item(s)", listId, listName, addedIds.Count);
+        // One batch call for all items. It answers 200 with no body (no ids), so the new rows are found by re-reading
+        // the list: ids that weren't there before.
+        List<ShoppingItem> before;
+        using (ListonicTelemetry.Phase("listonic.items.lookup"))
+            before = await api.GetItemsAsync(listId, ct);
+        using (ListonicTelemetry.Phase("listonic.items.add", (ListonicTelemetry.Tags.ItemsCount, items.Count)))
+        {
+            await api.AddItemsAsync(listId, new AddItemsRequest
+            {
+                Items = [.. items.Select(item => new AddItemRequest { Name = item.Name, Quantity = item.Amount, Unit = item.Unit })],
+            }, ct);
+        }
 
-        if (addedIds.Count == 0)
-            return "No items added.";
-
-        List<ShoppingItem> allItems;
+        List<ShoppingItem> after;
         using (ListonicTelemetry.Phase("listonic.items.reread"))
-            allItems = await api.GetItemsAsync(listId, ct);
-        var added = allItems.Where(i => addedIds.Contains(i.Id)).ToList();
+            after = await api.GetItemsAsync(listId, ct);
+        var added = NewRows(before, after, [.. items.Select(i => i.Name)]);
+
+        ListonicTelemetry.Tag(ListonicTelemetry.Tags.ItemsAffected, items.Count);
+        ListonicTelemetry.Tag(ListonicTelemetry.Tags.ItemIds, ListonicTelemetry.Capped(added.Select(i => i.Id)));
+        ListonicTelemetry.Outcome("added");
+        logger.LogInformation("add_items [{ListId}] {ListName}: added {Count} item(s)", listId, listName, items.Count);
+
         return added.Count > 0
             ? string.Join("\n", added.Select(FormatItem))
-            : string.Join("\n", addedIds.Select(id => $"[ ] [{id}]"));
+            : $"Added {items.Count} item(s).";
     });
+
+    /// <summary>
+    /// The rows a batch add created: ids not in <paramref name="before"/>, in the order the names were asked for. If
+    /// someone else added rows at the same moment, only rows named like a requested item count (case-insensitive,
+    /// each row used once); if no name matches at all (the server changed them), every new row counts.
+    /// </summary>
+    internal static List<ShoppingItem> NewRows(List<ShoppingItem> before, List<ShoppingItem> after, List<string> requested)
+    {
+        var known = before.Select(i => i.Id).ToHashSet();
+        var fresh = after.Where(i => !known.Contains(i.Id)).ToList();
+        var matched = new List<ShoppingItem>();
+        foreach (var name in requested)
+        {
+            var row = fresh.FirstOrDefault(i => !matched.Contains(i) &&
+                string.Equals(i.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (row is not null)
+                matched.Add(row);
+        }
+        return matched.Count > 0 ? matched : fresh;
+    }
 
     [McpServerTool(Name = "edit_items", Title = "Edit items (tick off, rename, amount)", ReadOnly = false, Destructive = false, Idempotent = true)]
     [Description(
@@ -218,25 +241,33 @@ public sealed class ListonicTools(IListonicApi api, ILogger<ListonicTools> logge
             allItems = await api.GetItemsAsync(listId, ct);
         var itemById = allItems.ToDictionary(i => i.Id);
 
-        // Listonic answers 200 to DELETE of an id that isn't on the list, so check against the list
-        // first and report missing ids instead of claiming they were deleted.
-        var deleted = new List<string>();
-        var deletedIds = new List<string>();
-        var missing = new List<string>();
-        using (ListonicTelemetry.Phase("listonic.items.delete", (ListonicTelemetry.Tags.ItemsCount, items.Count)))
+        // Only ids on the list are sent: the batch delete is all or nothing (one id that isn't on the list → 400 and
+        // nothing deleted), and missing ids are reported instead of claimed as deleted.
+        var toDelete = items.Where(i => itemById.ContainsKey(i.ItemId)).Select(i => itemById[i.ItemId]).DistinctBy(i => i.Id).ToList();
+        var missing = items.Where(i => !itemById.ContainsKey(i.ItemId)).Select(i => $"[{i.ItemId}] {i.ConfirmName}").ToList();
+        if (toDelete.Count > 0)
         {
-            foreach (var item in items)
+            using (ListonicTelemetry.Phase("listonic.items.delete", (ListonicTelemetry.Tags.ItemsCount, toDelete.Count)))
             {
-                if (!itemById.TryGetValue(item.ItemId, out var si))
+                try
                 {
-                    missing.Add($"[{item.ItemId}] {item.ConfirmName}");
-                    continue;
+                    await api.DeleteItemsAsync(listId, [.. toDelete.Select(i => i.Id)], ct);
                 }
-                await api.DeleteItemAsync(listId, item.ItemId, ct);
-                deleted.Add(FormatItem(si));
-                deletedIds.Add(item.ItemId);
+                catch (ApiException ex) when (ex.StatusCode == System.Net.HttpStatusCode.BadRequest
+                                              && ex.Content?.Contains("were not found", StringComparison.OrdinalIgnoreCase) == true)
+                {
+                    // An item went away since the lookup (deleted elsewhere), so nothing was deleted: re-read, report the
+                    // gone ones as not on the list, and retry once with the rest.
+                    var now = (await api.GetItemsAsync(listId, ct)).Select(i => i.Id).ToHashSet();
+                    missing.AddRange(toDelete.Where(i => !now.Contains(i.Id)).Select(i => $"[{i.Id}] {i.Name}"));
+                    toDelete = [.. toDelete.Where(i => now.Contains(i.Id))];
+                    if (toDelete.Count > 0)
+                        await api.DeleteItemsAsync(listId, [.. toDelete.Select(i => i.Id)], ct);
+                }
             }
         }
+        var deleted = toDelete.Select(FormatItem).ToList();
+        var deletedIds = toDelete.Select(i => i.Id).ToList();
         ListonicTelemetry.Tag(ListonicTelemetry.Tags.ItemsAffected, deletedIds.Count);
         ListonicTelemetry.Tag(ListonicTelemetry.Tags.ItemsMissing, missing.Count);
         ListonicTelemetry.Tag(ListonicTelemetry.Tags.ItemIds, ListonicTelemetry.Capped(deletedIds));

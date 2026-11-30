@@ -39,12 +39,12 @@ public class TelemetryTests
     private static ListonicTools Tools(IListonicApi api) => new(api, NullLogger<ListonicTools>.Instance);
 
     [Test]
-    public async Task AddItems_TagsNamesIdsCounts_AndAddThenRereadPhases()
+    public async Task AddItems_TagsNamesIdsCounts_AndLookupAddRereadPhases()
     {
+        // One batch add (no ids in its answer): the ids come from re-reading the list.
         var api = Substitute.For<IListonicApi>();
-        api.AddItemAsync("7", Arg.Any<AddItemRequest>(), Arg.Any<CancellationToken>())
-            .Returns(Fake.Item("a1", "mleko"), Fake.Item("a2", "chleb"));
-        api.GetItemsAsync("7", Arg.Any<CancellationToken>()).Returns([Fake.Item("a1", "mleko"), Fake.Item("a2", "chleb")]);
+        api.GetItemsAsync("7", Arg.Any<CancellationToken>())
+            .Returns([], [Fake.Item("a1", "mleko"), Fake.Item("a2", "chleb")]);
 
         using var span = TestSource.StartActivity("tools/call add_items")!;
         await Tools(api).AddItemsAsync("7", "Zakupy", [new("mleko", 2, "l"), new("chleb")]);
@@ -54,7 +54,7 @@ public class TelemetryTests
         await Assert.That((string[])span.GetTagItem(ListonicTelemetry.Tags.ItemIds)!).IsEquivalentTo(new[] { "a1", "a2" });
         await Assert.That(span.GetTagItem(ListonicTelemetry.Tags.ItemsAffected)).IsEqualTo(2);
         await Assert.That(span.GetTagItem(ListonicTelemetry.Tags.Outcome)).IsEqualTo("added");
-        await Assert.That(Phases(span)).IsEquivalentTo(new[] { "listonic.items.add", "listonic.items.reread" }, TUnit.Assertions.Enums.CollectionOrdering.Matching);
+        await Assert.That(Phases(span)).IsEquivalentTo(new[] { "listonic.items.lookup", "listonic.items.add", "listonic.items.reread" }, TUnit.Assertions.Enums.CollectionOrdering.Matching);
     }
 
     [Test]

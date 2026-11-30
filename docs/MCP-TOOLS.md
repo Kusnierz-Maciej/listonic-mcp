@@ -11,6 +11,20 @@ Errors come back as a tool error with a plain message, e.g. *"Listonic couldn't 
 (HTTP 404)…"* or, when the stored password no longer works, *"Listonic rejected the account's sign-in…
 Reconnect this Listonic connector…"*.
 
+## Calls to Listonic per tool
+
+Every call counts against the client-side rate limit (by default a burst of 15, then 2 per second; extra calls wait).
+
+| Tool | Calls | |
+|---|---|---|
+| `get_lists` | 1 | |
+| `get_items` | 1 (+1 when empty) | the extra call tells an empty list from an unknown id |
+| `add_items` | 3 | read the list, **one batch add for all items**, read again to report the new rows (the batch answer has no ids) |
+| `edit_items` | N + 1 | one update per item (Listonic has no batch update), then a re-read |
+| `delete_items` | 2 (+2 rarely) | read the list, **one batch delete** for the ids on it; if an item vanished meanwhile, a re-read and one retry |
+| `create_list`, `delete_list` | 1 | |
+| `rename_list` | 3 | check the list exists, rename, read the stored name back |
+
 ## `get_lists` — R, I
 
 Every list the account can access (own and shared).
@@ -47,8 +61,9 @@ than an empty list (Listonic itself answers `200 []` for unknown ids, so the too
 | `listId`, `listName` | target list |
 | `items[]` | `{ name, amount?, unit? }` — product name only in `name` (user's language), number in `amount`, free-text `unit` (`kg`, `l`, `szt.`) |
 
-New items start unchecked. **Output**: the added items in `get_items` format. The model is told to check
-`get_items` first and untick or update an existing row instead of creating a duplicate.
+New items start unchecked. All items go to Listonic in **one call**; its answer has no ids, so the tool re-reads the
+list and reports the rows that weren't there before. **Output**: the added items in `get_items` format. The model is
+told to check `get_items` first and untick or update an existing row instead of creating a duplicate.
 
 ## `edit_items` — I
 
@@ -67,8 +82,10 @@ items in `get_items` format.
 | `listId`, `listName` | target list |
 | `items[]` | `{ itemId, confirmName }` |
 
-Permanent. **Output**: the deleted items in `get_items` format. Ids that aren't on the list are not sent to
-Listonic (it would report them as deleted) and are listed separately:
+Permanent, in **one call** for all ids that are on the list. **Output**: the deleted items in `get_items` format. Ids
+that aren't on the list are not sent (Listonic's batch delete refuses the whole batch for one unknown id; its
+single delete would claim it deleted) and are listed separately; an item deleted elsewhere in the meantime is listed
+there too (the tool re-reads and retries once):
 
 ```
 [ ] [9001] mleko

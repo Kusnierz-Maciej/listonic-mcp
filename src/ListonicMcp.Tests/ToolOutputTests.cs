@@ -102,8 +102,71 @@ public class SilentApiCasesTests
 
         await Assert.That(result).IsEqualTo(
             "[ ] [a] mleko\nNot on this list (nothing deleted; call get_items for current ids):\n[zzz] chleb");
-        await _api.Received(1).DeleteItemAsync("1", "a", NSubstitute.Arg.Any<CancellationToken>());
-        await _api.DidNotReceive().DeleteItemAsync("1", "zzz", NSubstitute.Arg.Any<CancellationToken>());
+        // One batch delete with only the id that is on the list (the batch is all or nothing).
+        await _api.Received(1).DeleteItemsAsync("1",
+            NSubstitute.Arg.Is<IReadOnlyList<string>>(ids => ids != null && ids.SequenceEqual(new[] { "a" })), NSubstitute.Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task DeleteItems_ItemGoneSinceLookup_RetriesOnceWithTheRest()
+    {
+        // The batch delete refuses everything when one id is gone (400 "…were not found…"): re-read, report it, retry.
+        _api.GetItemsAsync("1", NSubstitute.Arg.Any<CancellationToken>())
+            .Returns([Fake.Item("a", "mleko"), Fake.Item("b", "chleb")], [Fake.Item("a", "mleko")]);
+        var notFound = await Refit.ApiException.Create(
+            new HttpRequestMessage(HttpMethod.Delete, "https://api.listonic.com/api/lists/1/multipleitems"), HttpMethod.Delete,
+            new HttpResponseMessage(System.Net.HttpStatusCode.BadRequest)
+            {
+                Content = new StringContent("""{"title":"Items with following ids were not found: b","status":400}"""),
+            }, new Refit.RefitSettings());
+        _api.DeleteItemsAsync("1", NSubstitute.Arg.Is<IReadOnlyList<string>>(ids => ids != null && ids.Count == 2), NSubstitute.Arg.Any<CancellationToken>())
+            .Returns(Task.FromException(notFound));
+
+        var result = await Tools.DeleteItemsAsync("1", "Zakupy",
+            [new ListonicTools.DeleteItemInput("a", "mleko"), new ListonicTools.DeleteItemInput("b", "chleb")]);
+
+        await Assert.That(result).IsEqualTo(
+            "[ ] [a] mleko\nNot on this list (nothing deleted; call get_items for current ids):\n[b] chleb");
+        await _api.Received(1).DeleteItemsAsync("1",
+            NSubstitute.Arg.Is<IReadOnlyList<string>>(ids => ids != null && ids.SequenceEqual(new[] { "a" })), NSubstitute.Arg.Any<CancellationToken>());
+    }
+
+    [Test]
+    public async Task AddItems_OneBatchCall_ReportsOnlyTheNewRows()
+    {
+        // "mleko" is already on the list; the batch adds another "mleko" and "chleb" — only the new rows are reported.
+        _api.GetItemsAsync("1", NSubstitute.Arg.Any<CancellationToken>()).Returns(
+            [Fake.Item("old", "mleko")],
+            [Fake.Item("old", "mleko"), Fake.Item("n2", "chleb"), Fake.Item("n1", "mleko", amount: "2", unit: "l")]);
+
+        var result = await Tools.AddItemsAsync("1", "Zakupy", [new("mleko", 2, "l"), new("chleb")]);
+
+        await Assert.That(result).IsEqualTo("[ ] [n1] mleko (2 l)\n[ ] [n2] chleb");
+        await _api.Received(1).AddItemsAsync("1",
+            NSubstitute.Arg.Is<ListonicApiClient.Models.Items.AddItemsRequest>(r => r != null && r.Items.Count == 2 && r.Items[0].Name == "mleko"
+                && r.Items[0].Quantity == 2 && r.Items[0].Unit == "l" && r.Items[1].Name == "chleb"),
+            NSubstitute.Arg.Any<CancellationToken>());
+        await _api.DidNotReceiveWithAnyArgs().AddItemAsync(default!, default!, default);
+    }
+
+    [Test]
+    public async Task AddItems_NoItems_CallsNothing()
+    {
+        await Assert.That(await Tools.AddItemsAsync("1", "Zakupy", [])).IsEqualTo("No items added.");
+        await _api.DidNotReceiveWithAnyArgs().AddItemsAsync(default!, default!, default);
+        await _api.DidNotReceiveWithAnyArgs().GetItemsAsync(default!, default);
+    }
+
+    [Test]
+    public async Task NewRows_IgnoresRowsSomeoneElseAddedMeanwhile()
+    {
+        var before = new List<ListonicApiClient.Models.Items.ShoppingItem> { Fake.Item("old", "mleko") };
+        var after = new List<ListonicApiClient.Models.Items.ShoppingItem>
+            { Fake.Item("old", "mleko"), Fake.Item("x", "piwo"), Fake.Item("n", "Chleb") };
+
+        var rows = ListonicTools.NewRows(before, after, ["chleb"]);
+
+        await Assert.That(rows.Select(r => r.Id)).IsEquivalentTo(new[] { "n" });
     }
 }
 

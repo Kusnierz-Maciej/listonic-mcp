@@ -225,4 +225,60 @@ public class LiveApiContractTests
             await _api.DeleteListAsync(list.Id);
         }
     }
+
+    // ─── Batch items (add_items, delete_items) ────────────────────────────────────────────────────
+
+    [Test]
+    public async Task AddItemsBatch_Is200WithoutIds_StoresEveryItem_UnknownListIs404()
+    {
+        // add_items sends one batch and finds the new rows by re-reading the list: the answer carries no ids.
+        var list = await _api.CreateListAsync(new CreateListRequest { Name = "[test] contract batch add" });
+        try
+        {
+            await _api.AddItemsAsync(list.Id, new AddItemsRequest
+            {
+                Items = [new() { Name = "mleko", Quantity = 2, Unit = "l" }, new() { Name = "żółty ser", Quantity = 0.5m, Unit = "kg" }, new() { Name = "chleb" }],
+            });
+            var items = await _api.GetItemsAsync(list.Id);
+            await Assert.That(items.Select(i => i.Name)).IsEquivalentTo(new[] { "mleko", "żółty ser", "chleb" });
+            var cheese = items.Single(i => i.Name == "żółty ser");
+            await Assert.That(cheese.Amount).IsEqualTo("0.5");
+            await Assert.That(cheese.Unit).IsEqualTo("kg");
+            await Assert.That(items.All(i => !i.Checked)).IsTrue();
+
+            // An unknown list is a 404 (mapped to "not found"), not a silent 200.
+            var ex = await Assert.ThrowsAsync<ApiException>(() =>
+                _api.AddItemsAsync(UnknownId, new AddItemsRequest { Items = [new() { Name = "x" }] }));
+            await Assert.That(ex!.StatusCode).IsEqualTo(HttpStatusCode.NotFound);
+        }
+        finally
+        {
+            await _api.DeleteListAsync(list.Id);
+        }
+    }
+
+    [Test]
+    public async Task DeleteItemsBatch_AllOrNothing_UnknownIdIs400NotFound()
+    {
+        // delete_items sends only ids on the list, and on 400 "…were not found…" (an item gone since its lookup)
+        // re-reads and retries once — which relies on nothing being deleted by the refused batch.
+        var list = await _api.CreateListAsync(new CreateListRequest { Name = "[test] contract batch delete" });
+        try
+        {
+            var a = await _api.AddItemAsync(list.Id, new AddItemRequest { Name = "mleko" });
+            var b = await _api.AddItemAsync(list.Id, new AddItemRequest { Name = "chleb" });
+
+            var ex = await Assert.ThrowsAsync<ApiException>(() => _api.DeleteItemsAsync(list.Id, [a.Id, UnknownId]));
+            await Assert.That(ex!.StatusCode).IsEqualTo(HttpStatusCode.BadRequest);
+            await Assert.That(ex.Content!).Contains("were not found");
+            await Assert.That((await _api.GetItemsAsync(list.Id)).Count).IsEqualTo(2);
+
+            await _api.DeleteItemsAsync(list.Id, [a.Id, b.Id]);
+            await Assert.That(await _api.GetItemsAsync(list.Id)).IsEmpty();
+        }
+        finally
+        {
+            await _api.DeleteListAsync(list.Id);
+        }
+    }
 }
