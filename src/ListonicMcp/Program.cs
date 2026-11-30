@@ -127,8 +127,6 @@ app.UseForwardedHeaders(forwardedHeaders);
 // connector's icon from the server origin. Public — served before the /mcp gate.
 app.UseStaticFiles();
 
-app.UseMiddleware<RequestLoggingMiddleware>();
-
 // OAuth authorization-server + protected-resource endpoints (public — no /mcp gate).
 app.MapOAuthEndpoints();
 

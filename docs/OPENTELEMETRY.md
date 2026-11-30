@@ -4,7 +4,8 @@ The HTTP host exports traces and logs via OTLP when `Telemetry:Enabled` is `true
 Telemetry is **off by default** in all environments — enable it explicitly when needed. (Stdio mode
 does not export telemetry.)
 
-Without telemetry, console logs still carry a `RequestId`/`TraceId` scope on every request and the
+Without telemetry, console logs still carry a `RequestId`/`TraceId`/`SpanId` scope on every request (added by
+ASP.NET Core itself) and the
 user's email on `/mcp` requests, so a single request's lines can be grouped in `docker logs` or Loki.
 
 ## Local testing with Aspire Dashboard
