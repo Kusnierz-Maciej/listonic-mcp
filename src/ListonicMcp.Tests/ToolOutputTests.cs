@@ -110,6 +110,22 @@ public class SilentApiCasesTests
 public class RenameListToolTests
 {
     [Test]
+    public async Task RenameList_ReportsTheNameListonicStored()
+    {
+        // Read back after the write (guideline §3.6): the reply shows the stored name, not the requested one.
+        var api = NSubstitute.Substitute.For<ListonicApiClient.IListonicApi>();
+        api.GetListAsync("1", NSubstitute.Arg.Any<CancellationToken>())
+            .Returns(Fake.List("1", "Old"), Fake.List("1", "Zakupy na weekend"));
+        var tools = new ListonicTools(api, Microsoft.Extensions.Logging.Abstractions.NullLogger<ListonicTools>.Instance);
+
+        var result = await tools.RenameListAsync("1", "Old", " Zakupy na weekend ");
+
+        await Assert.That(result).IsEqualTo("List 1 renamed to \"Zakupy na weekend\".");
+        await api.Received(1).RenameListAsync("1", NSubstitute.Arg.Any<ListonicApiClient.Models.Lists.RenameListRequest>(), NSubstitute.Arg.Any<CancellationToken>());
+        await api.Received(2).GetListAsync("1", NSubstitute.Arg.Any<CancellationToken>());
+    }
+
+    [Test]
     public async Task RenameList_UnknownId_IsNotFound_AndDoesNotRename()
     {
         var api = NSubstitute.Substitute.For<ListonicApiClient.IListonicApi>();

@@ -92,7 +92,8 @@ to check `get_lists` first and not create a duplicate.
 | `listId`, `listName` | the list and its **current** name |
 | `name` | the new name |
 
-**Output**: `List 123456 renamed to "Zakupy na weekend".` On a shared list everyone sees the new name.
+**Output**: `List 123456 renamed to "Zakupy na weekend".` — the name as Listonic stored it (read back after the
+rename). On a shared list everyone sees the new name.
 A wrong `listId` gives a "couldn't find that list" error (Listonic itself accepts renames of unknown ids).
 
 ## `delete_list` — D

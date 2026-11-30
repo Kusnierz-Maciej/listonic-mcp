@@ -286,9 +286,14 @@ public sealed class ListonicTools(IListonicApi api, ILogger<ListonicTools> logge
         using (ListonicTelemetry.Phase("listonic.verify_list_exists"))
             await api.GetListAsync(listId, ct);
         await api.RenameListAsync(listId, new RenameListRequest { Id = listId, Name = name }, ct);
+        // Report what Listonic stored, not what was asked (framework guideline §3.6: read back before reporting).
+        ShoppingList renamed;
+        using (ListonicTelemetry.Phase("listonic.list.reread"))
+            renamed = await api.GetListAsync(listId, ct);
+        var stored = string.IsNullOrEmpty(renamed.Name) ? name : renamed.Name;
         ListonicTelemetry.Outcome("renamed");
-        logger.LogInformation("rename_list [{ListId}] {ListName} -> {NewName}", listId, listName, name);
-        return $"List {listId} renamed to \"{name}\".";
+        logger.LogInformation("rename_list [{ListId}] {ListName} -> {NewName}", listId, listName, stored);
+        return $"List {listId} renamed to \"{stored}\".";
     });
 
     [McpServerTool(Name = "delete_list", Title = "Delete list (to trash)", ReadOnly = false, Destructive = true, Idempotent = false)]
