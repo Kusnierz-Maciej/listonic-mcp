@@ -24,7 +24,7 @@ full. Last verified with a real account on 2026-11-27 (`login-probe`, `roundtrip
 | `GET /lists?includeShares=&archive=&includeItems=` | `ItemsCount`, `CheckedItemsCount`, `IsOwner` (0/1), `Shares[]` — a new private list has exactly one share (the owner), so `Shares.Count > 1` = shared |
 | `GET /lists/{id}` | single list. Unknown id → `404` |
 | `POST /lists` `{ "Name": … }` | returns the created list with its id |
-| `PATCH /lists/{id}` `{ "Id": …, "Name": … }` | rename. **Unknown id → `200` (silent)** — `rename_list` checks `GET /lists/{id}` first |
+| `PATCH /lists/{id}` `{ "Id": …, "Name": … }` | rename; the name is stored as sent (trailing spaces kept, 2026-11-30). **Unknown id → `200` (silent)** — `rename_list` checks `GET /lists/{id}` first and reads the name back after |
 | `DELETE /lists/{id}` | moves the list to the app's trash. Afterwards the API returns `404` for it and it isn't listed even with `archive=true`. Unknown id → `404` |
 
 ## Items
@@ -59,6 +59,20 @@ Encodings are handled by `ZeroOneBoolConverter` and `DecimalStringConverter`.
 
 - An invalid or expired bearer token gets `401` — the only status that triggers the re-login.
 
+## Seen, not used
+
+Known to exist, not relied on by any tool (so no contract test). Check here before probing something "new"; how to
+find more is in [RECON.md](RECON.md).
+
+| What | Where seen | Notes |
+|---|---|---|
+| `GET /categoriesv2` | sandbox `dump-categories`, `category-assign` (2026-11-27) | in `IListonicApi`, unused by tools; see "Other" |
+| `GET /account/userinfo` | in `IListonicApi` since 2026-10-31 | basic account info; unused by tools |
+| `refresh_token` in the login response | every login (Authentication above) | the server logs in again on a `401` instead |
+| `GET /lists?includeItems=true` | `GetListsRequest` | lists with their items in one call; `get_lists` doesn't ask for items |
+| Item `Description` (a note) on add/PATCH | `AddItem_*` live tests | stored and returned; no tool sets it ("notes on items" are not supported) |
+| `GET /lists?archive=true` | `DeletedList_IsGoneFromApi_EvenWithArchive` | archived lists; a trashed list isn't among them |
+
 ## Contracts guarded by live tests
 
 Each behaviour the code depends on has a `[Category("LiveApi")]` test (run nightly against the latest
@@ -78,7 +92,7 @@ all `[test] ` lists are swept once when the run starts (crash recovery) and afte
 | Add returns id, amount as string, unchecked | `add_items` | `AddItem_ReturnsFullItem_…`, `AddItem_*` |
 | No amount = "", clear = "0"/"", Unicode names | `FormatItem`, `edit_items` | `ItemQuantity_…` |
 | Partial PATCH keeps other fields; check/rename/amount/unit | `edit_items` | `UpdateItem_*` |
-| Delete / rename / create / get list | list tools | `DeleteList_*`, `RenameList_*`, `CreateList_*`, `GetList_*` |
+| Delete / rename / create / get list; rename read back by `GET /lists/{id}` | list tools | `DeleteList_*`, `RenameList_*`, `CreateList_*`, `GetList_*` |
 
 ## Client-side rate limit
 

@@ -24,3 +24,7 @@ TestResults/
 
 # Listonic.Sandbox dump output (contains live tokens and passwords — never commit)
 src/Listonic.Sandbox/out/
+
+# Recon captures and downloads (live tokens, account data — never commit; see docs/RECON.md)
+tools/recon/captures/
+tools/recon/work/
