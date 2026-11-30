@@ -24,10 +24,10 @@ When adding or changing any setting:
    build-time defaults, not something operators edit.
 2. **Dev overrides in `appsettings.Development.json`** — only values that differ from the default.
 3. **`appsettings.Production.json`** — only values that differ from the default; omit anything that matches.
-4. **`docker/docker-compose.prod.yml`** (clean, generic) and **`docker/docker-compose.synology.yml`**
+4. **`src/ListonicMcp/docker/docker-compose.prod.yml`** (clean, generic) and **`…/docker-compose.synology.yml`**
    (prod + human-readable `simple` console logging block) — operators configure the server here, via
    environment variables (`Section__Key`). Keep a commented reference block with the default values so
-   every knob is visible in one place. Secrets go in `.env` (see `docker/.env.example`), never in compose.
+   every knob is visible in one place. Secrets go in `.env` (see `src/ListonicMcp/docker/.env.example`), never in compose.
 5. **Document in README** — every operator-facing setting should be described.
 
 ## Debugging API / MCP issues — use Listonic.Sandbox
@@ -59,6 +59,9 @@ dump directory at the end — read the `.http` files there to analyse the issue.
   `configureClient` hook on `AddListonicApiClient`, so it captures each physical send — including the
   auth handler's 401 retry re-send.
 - Dumps contain **live tokens and passwords**; `out/` is gitignored and must never be committed.
+
+For a flow the client can't send yet — or a walk-through of the Listonic web app in Chrome (Chrome DevTools MCP,
+write guard `tools/chrome/guard.js`) — follow [`docs/RECON.md`](docs/RECON.md).
 
 ### Safety
 
@@ -97,6 +100,10 @@ I --method prompts/get --prompt-name bought --prompt-args list=Zakupy
 ```
 
 - `--strict` must stay clean (empty stderr, exit 0) — `ToolSchemaTests` guards the same in unit tests.
+- **`tools/inspector-check.sh`** does the standard checks in one go (own host on a free port, built dll, fake
+  credentials): `--strict` clean, expected tool and prompt names, every tool titled; `--live` adds a `get_lists` call.
+  PR checks run it offline with the Inspector pinned (`INSPECTOR_VERSION`). **When you add, rename or remove a tool
+  or prompt, update `EXPECTED_TOOLS` / `EXPECTED_PROMPTS` in the script.**
 - `--tool-arg k=v` sends numeric-looking values as JSON **numbers**; the server accepts them for string
   parameters, but use `--tool-args-json` when you need exact types.
 - A tool error shows as `"isError": true` with the message in `content[0].text` and a `tool_is_error` line;
@@ -121,6 +128,9 @@ the unofficial Listonic API; CI runs them nightly against the latest release.
 - **Live tests never run in parallel**: every live test class carries `[NotInParallel(LiveApi.Serial)]`
   (one real account, one rate limit, shared `[test] ` cleanup).
 - Write only to lists the test creates, named with the `[test] ` prefix, and delete them in `finally`.
+- **Preflight:** `LiveApi.SweepOnceAtStartAsync()` first checks the account's credentials are set and not blank
+  (`ApiClientFactory.RequireCredentials`), so without them every live class fails at once with how to set them and
+  nothing calls the API; `Credentials_AreConfigured` names it in the report.
 - Every live test class also has `[Before(HookType.Class)]` → `LiveApi.SweepOnceAtStartAsync()` (removes
   `[test] ` lists left by a crashed previous run; runs once per test run, whichever class starts first)
   and `[After(HookType.Class)]` → `LiveApi.SweepTestListsAsync()` (normal cleanup).

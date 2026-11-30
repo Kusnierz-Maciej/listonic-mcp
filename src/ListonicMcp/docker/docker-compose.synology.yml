@@ -1,7 +1,7 @@
 services:
   listonic-mcp:
     container_name: listonic-mcp
-    image: ghcr.io/kusnierz-maciej/listonic-mcp:latest   # or pin a version, e.g. :v1.11.0
+    image: ghcr.io/kusnierz-maciej/listonic-mcp:latest   # or pin a version, e.g. :v1.13.0
     ports:
       - "9011:8080"
     env_file:
@@ -40,7 +40,7 @@ services:
       # Telemetry — off by default; set true to export to the logging stack's Alloy receiver
       # (and uncomment the `networks:` blocks below).
       #- Telemetry__Enabled=false
-      #- Telemetry__OtlpEndpoint=http://alloy:4317
+      #- Telemetry__OtlpEndpoint=http://localhost:4317   # e.g. http://alloy:4317 for the observability stack's Alloy
     # With telemetry on, join the observability stack's shared network so `alloy` resolves
     # (uncomment this and the top-level `networks:` block at the end of the file).
     #networks:

@@ -37,7 +37,7 @@ public class OAuthTests
     {
         var svc = NewTokenService();
         var access = svc.Protect(Access(), TimeSpan.FromHours(1));
-        // Unprotecting an access token as a refresh token must fail (separate protector purpose + Kind check).
+        // Unprotecting an access token as a refresh token must fail (kind bound as AAD + the payload's Kind check).
         await Assert.That(svc.TryUnprotect(access, TokenKind.Refresh)).IsNull();
     }
 

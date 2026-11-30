@@ -48,7 +48,7 @@ if (telemetry.Enabled)
             .AddSource("Experimental.ModelContextProtocol")
             // .NET built-in HttpClient spans: outbound Listonic API calls (query strings stay redacted).
             .AddSource("System.Net.Http")
-            // App spans: listonic.login; business tags on tool spans.
+            // App spans: listonic.login and the tools' phase spans; business tags on tool spans.
             .AddSource(ListonicTelemetry.SourceName)
             // "POST /mcp [tools/call get_items]" instead of "POST /mcp/" (see McpSpanNames); before the exporter.
             .AddProcessor(new McpSpanNames.Processor())

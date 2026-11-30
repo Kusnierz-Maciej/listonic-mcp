@@ -130,7 +130,7 @@ public class ListonicApiTests
             Description = "od kur z wolnego wybiegu"
         });
 
-        // Re-fetch — the add response doesn't always populate all fields
+        // Re-fetch: check what Listonic stored, not only what the add response echoed
         var item = (await _api.GetItemsAsync(list.Id)).Single(i => i.Id == added.Id);
 
         await Assert.That(item.Name).IsEqualTo("jajka");

@@ -7,7 +7,10 @@ namespace ListonicApiClient;
 
 public interface IListonicApi
 {
-    /// <summary>Authenticates with email/password. Token TTL is ~24h; <see cref="ListonicAuthHandler"/> handles renewal transparently.</summary>
+    /// <summary>
+    /// Raw email/password login (token TTL ~24 h) — live tests and the sandbox only. The server logs in through
+    /// <see cref="ListonicLogin"/> on the separate login client; <see cref="ListonicAuthHandler"/> re-logs in on a 401.
+    /// </summary>
     [Post("/loginextended?provider=password&autoMerge=1&autoDestruct=1")]
     [Headers("clientauthorization: Bearer bGlzdG9uaWN2MjpmamRmc29qOTg3NGpkZmhqa2gzNGpraGZmZGZmZg==")]
     Task<LoginResponse> LoginAsync([Body(BodySerializationMethod.UrlEncoded)] LoginRequest request, CancellationToken ct = default);
@@ -36,7 +39,7 @@ public interface IListonicApi
     [Get("/lists/{listId}/items")]
     Task<List<ShoppingItem>> GetItemsAsync(string listId, CancellationToken ct = default);
 
-    /// <summary>Adds an item to a list. Note: the add response may not populate all fields — re-fetch via <see cref="GetItemsAsync"/> if needed.</summary>
+    /// <summary>Adds an item to a list. Returns the created item (<c>201</c>, id assigned, amount as a string).</summary>
     [Post("/lists/{listId}/items")]
     Task<ShoppingItem> AddItemAsync(string listId, [Body] AddItemRequest request, CancellationToken ct = default);
 
@@ -52,7 +55,7 @@ public interface IListonicApi
     [Get("/account/userinfo")]
     Task<object> GetUserInfoAsync(CancellationToken ct = default);
 
-    /// <summary>Returns product categories used to classify items (e.g. dairy, vegetables). Stable — safe to cache.</summary>
+    /// <summary>Returns product categories used to classify items (e.g. dairy, vegetables). Not used by tools yet; Listonic may add categories, so read them at runtime rather than hard-coding ids.</summary>
     [Get("/categoriesv2")]
     Task<object> GetCategoriesAsync(CancellationToken ct = default);
 }

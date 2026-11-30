@@ -2,7 +2,7 @@ namespace ListonicMcp.Security;
 
 /// <summary>
 /// Opens a log scope for the duration of each /mcp request so every downstream log entry
-/// (tools, session service, auth handler) automatically carries the authenticated user's email.
+/// (tools, prompt completions, auth handler, HttpClient) automatically carries the authenticated user's email.
 /// Must run AFTER <see cref="ApiKeyMiddleware"/>, which is what populates the email item.
 /// </summary>
 public sealed class UserScopeMiddleware(RequestDelegate next)

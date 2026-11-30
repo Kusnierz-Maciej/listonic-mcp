@@ -1,7 +1,7 @@
 services:
   listonic-mcp:
     container_name: listonic-mcp
-    image: ghcr.io/kusnierz-maciej/listonic-mcp:latest   # or pin a version, e.g. :v1.11.0
+    image: ghcr.io/kusnierz-maciej/listonic-mcp:latest   # or pin a version, e.g. :v1.13.0
     ports:
       - "9011:8080"
     env_file:
@@ -36,5 +36,5 @@ services:
       #- Logging__Console__FormatterOptions__IncludeScopes=true
       # Telemetry (OpenTelemetry OTLP export of traces + logs; off by default)
       #- Telemetry__Enabled=false
-      #- Telemetry__OtlpEndpoint=http://alloy:4317
+      #- Telemetry__OtlpEndpoint=http://localhost:4317   # e.g. http://alloy:4317 for the observability stack's Alloy
     restart: unless-stopped

@@ -71,7 +71,7 @@ The image is published to GHCR on every release for `linux/amd64` and `linux/arm
 
     docker pull ghcr.io/kusnierz-maciej/listonic-mcp:latest
 
-Each release is also tagged with its version (e.g. `v1.11.0`) — see the
+Each release is also tagged with its version (e.g. `v1.13.0`) — see the
 [releases](https://github.com/Kusnierz-Maciej/listonic-mcp/releases) page.
 
 1. Copy a compose file from [`src/ListonicMcp/docker/`](src/ListonicMcp/docker/) as `docker-compose.yml`:
@@ -176,7 +176,7 @@ To see exactly what goes over the wire, use the diagnostic sandbox — see `CLAU
 ## Tests
 
 ```bash
-# Unit + offline tests — no account, no network (what CI runs)
+# Unit + offline tests — no account, no network (what PR checks run, with the Inspector check below)
 dotnet test --solution src/ListonicMcp.slnx --treenode-filter '/**[Category!=LiveApi]'
 
 # Live API tests — real account (see "Live tests" below)
@@ -191,10 +191,21 @@ Credentials can also come from `Listonic__Email` / `Listonic__Password` environm
 relies on has one (mapped to the code in the table in [`docs/API-NOTES.md`](docs/API-NOTES.md#contracts-guarded-by-live-tests)).
 They run nightly in CI against the latest release, and an issue is opened when they fail. They:
 
+- stop at once, with one message saying how to set them, when the account's email or password is missing or
+  blank — before any Listonic call;
 - run **one at a time** (never in parallel) — one real account, one rate limit;
 - write only to lists they create, named `[test] …`, and delete them;
 - delete every `[test] ` list once when the run starts (so a crashed or cancelled run is cleaned up by
   the next one) and after each test class.
 
-Pull requests run only the unit + offline tests — including the whole OAuth sign-in flow against an in-memory
-server with a mocked Listonic (`OAuthFlowTests`).
+Pull requests never touch the account: they run the unit + offline tests — including the whole OAuth sign-in
+flow against an in-memory server with a mocked Listonic (`OAuthFlowTests`) — and the offline Inspector check.
+
+**MCP Inspector check** — the server as a client sees it: `tools/list --strict` (schemas portable across clients),
+the expected tool and prompt names, and a title on every tool. Pull requests run it offline (no account); `--live`
+also calls `get_lists` with the live tests' account. Needs Node.
+
+```bash
+tools/inspector-check.sh          # offline
+tools/inspector-check.sh --live   # + one read-only tool call
+```

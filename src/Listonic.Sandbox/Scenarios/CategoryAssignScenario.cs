@@ -12,7 +12,7 @@ namespace Listonic.Sandbox.Scenarios;
 /// (common Polish groceries, English, a typo, a non-food item, nonsense), and maps each item's
 /// server-assigned CategoryId onto /categoriesv2. Deletes the list at the end.
 ///
-/// WHY: groundwork for a categories feature (S9b) — does Listonic always assign a category, is it
+/// WHY: groundwork for a categories feature (S9b in the framework's status/future.md) — does Listonic always assign a category, is it
 /// stable, and what happens to names it doesn't recognise?
 ///
 /// FOUND (2026-11-27): CategoryId is always assigned from the name (Polish and English alike); unknown

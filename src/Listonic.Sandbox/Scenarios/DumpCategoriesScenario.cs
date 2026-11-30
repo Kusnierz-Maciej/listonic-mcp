@@ -7,7 +7,7 @@ namespace Listonic.Sandbox.Scenarios;
 /// <summary>
 /// WHAT: READ-ONLY. Dumps <c>/categoriesv2</c> (the product categories items are classified into).
 ///
-/// WHY: groundwork for a future categories feature (plan item S9b) — the response is not modelled
+/// WHY: groundwork for a future categories feature (S9b in the framework's status/future.md) — the response is not modelled
 /// yet (<c>object</c>), so the dump is the reference for designing the model and tool.
 ///
 /// FOUND / USE IT FOR: category ids/names, localisation, how items' CategoryId maps onto them.
