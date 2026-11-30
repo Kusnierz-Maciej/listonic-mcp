@@ -47,7 +47,7 @@ public class ListonicAuthHandler : DelegatingHandler
             response = await base.SendAsync(retryRequest, cancellationToken);
 
             // Still 401 with a token we just obtained: the credentials themselves are no longer accepted.
-            // Surface that distinctly so the MCP layer can force re-authentication.
+            // Surface that distinctly so the MCP tool layer can ask the user to reconnect.
             if (response.StatusCode == HttpStatusCode.Unauthorized)
             {
                 _logger?.LogError("Listonic still returned HTTP 401 after a fresh login — credentials rejected.");

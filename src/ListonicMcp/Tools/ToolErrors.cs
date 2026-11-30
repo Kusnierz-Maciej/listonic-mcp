@@ -10,8 +10,10 @@ namespace ListonicMcp.Tools;
 /// an opaque "An error occurred invoking '&lt;tool&gt;'", so each tool body runs through
 /// <see cref="GuardAsync"/>: known failures are logged, marked on the span as an error, and rethrown as
 /// <see cref="McpException"/>, whose message the SDK passes to the model as the tool result.
-/// This is also how rejected credentials surface — the SSE response has already started, so an HTTP
-/// 401 can't be sent at that point.
+/// This is also how rejected credentials surface — the SDK catches tool exceptions inside an already-started
+/// 200 SSE response, so an HTTP 401 can't be sent at that point (no middleware ever sees the exception).
+/// Business refusals (unknown item ids, an empty name…) are not mapped here: tools return them as normal text
+/// or throw <see cref="McpException"/> themselves.
 /// </summary>
 internal static class ToolErrors
 {
@@ -42,18 +44,16 @@ internal static class ToolErrors
         if (ex is OperationCanceledException)
             return null;
 
-        for (var e = ex; e is not null; e = e.InnerException)
-            if (e is ListonicCredentialsRejectedException)
-                return new("credentials_rejected", CredentialsRejected);
+        // Thrown inside the handler chain, so Refit may wrap them (ApiRequestException): look through the inner chain.
+        if (ListonicAuthErrors.Find<ListonicCredentialsRejectedException>(ex) is not null)
+            return new("credentials_rejected", CredentialsRejected);
 
-        for (var e = ex; e is not null; e = e.InnerException)
-            if (e is ApiException api)
-                return FromStatus(api.StatusCode);
+        if (ListonicAuthErrors.Find<ApiException>(ex) is { } api)
+            return FromStatus(api.StatusCode);
 
-        for (var e = ex; e is not null; e = e.InnerException)
-            if (e is HttpRequestException)
-                return new("unavailable",
-                    "Listonic could not be reached or failed to sign in right now. Try again in a moment.");
+        if (ListonicAuthErrors.Find<HttpRequestException>(ex) is not null)
+            return new("unavailable",
+                "Listonic could not be reached or failed to sign in right now. Try again in a moment.");
 
         return null;
     }
