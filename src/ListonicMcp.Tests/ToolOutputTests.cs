@@ -150,6 +150,15 @@ public class SilentApiCasesTests
     }
 
     [Test]
+    public async Task AddItems_NewRowsNotFoundOnReread_SaysHowManyWereAdded()
+    {
+        // The batch went through but the re-read shows no new rows (removed elsewhere meanwhile): documented fallback.
+        _api.GetItemsAsync("1", NSubstitute.Arg.Any<CancellationToken>()).Returns([Fake.Item("old", "mleko")]);
+
+        await Assert.That(await Tools.AddItemsAsync("1", "Zakupy", [new("chleb"), new("masło")])).IsEqualTo("Added 2 item(s).");
+    }
+
+    [Test]
     public async Task AddItems_NoItems_CallsNothing()
     {
         await Assert.That(await Tools.AddItemsAsync("1", "Zakupy", [])).IsEqualTo("No items added.");

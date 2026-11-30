@@ -62,8 +62,14 @@ than an empty list (Listonic itself answers `200 []` for unknown ids, so the too
 | `items[]` | `{ name, amount?, unit? }` — product name only in `name` (user's language), number in `amount`, free-text `unit` (`kg`, `l`, `szt.`) |
 
 New items start unchecked. All items go to Listonic in **one call**; its answer has no ids, so the tool re-reads the
-list and reports the rows that weren't there before. **Output**: the added items in `get_items` format. The model is
-told to check `get_items` first and untick or update an existing row instead of creating a duplicate.
+list and reports the rows that weren't there before. The model is told to check `get_items` first and untick or
+update an existing row instead of creating a duplicate.
+
+**Output**: the added items in `get_items` format. Two other replies:
+
+- `Added N item(s).` — the batch succeeded but the re-read found none of the new rows (e.g. removed elsewhere in the
+  meantime); the tool description tells the model to call `get_items` to see the list.
+- `No items added.` — `items` was empty; nothing is sent.
 
 ## `edit_items` — I
 
@@ -73,7 +79,11 @@ told to check `get_items` first and untick or update an existing row instead of 
 | `items[]` | `{ itemId, confirmName, isChecked?, name?, amount?, unit? }` — only the fields to change; `amount: 0` + `unit: ""` clears the quantity |
 
 Tick off (`isChecked: true` — "I bought X"), untick, rename, change quantity. **Output**: the updated
-items in `get_items` format.
+items in `get_items` format. Two other replies:
+
+- `Updated N item(s).` — the updates went through but the re-read found none of the edited rows (e.g. deleted
+  elsewhere in the meantime); the model is told to call `get_items`.
+- `No items edited.` — `items` was empty; nothing is sent.
 
 ## `delete_items` — D
 
@@ -92,6 +102,8 @@ there too (the tool re-reads and retries once):
 Not on this list (nothing deleted; call get_items for current ids):
 [9999] chleb
 ```
+
+When none of the ids is on the list, the first line is `No items deleted.` and the missing ids follow as above.
 
 ## `create_list`
 

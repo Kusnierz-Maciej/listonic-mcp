@@ -101,7 +101,7 @@ public sealed class ListonicTools(IListonicApi api, ILogger<ListonicTools> logge
         "Add one or more items to a list in a single call; new items start unchecked. " +
         "Put only the product in name (in the user's language, e.g. \"mleko\"), the number in amount and the unit in unit - never the quantity inside the name. " +
         "Before adding, call get_items and check whether the item already exists. If it's checked, untick it and set the amount the user gave. If it's unchecked, ask whether to add to its amount or replace it. Don't create a duplicate row. " +
-        "Returns the added items in get_items format.")]
+        "Returns the added items in get_items format, or \"Added N item(s).\" if they couldn't be read back (call get_items to see the list).")]
     public Task<string> AddItemsAsync(
         [Description("The list ID (from get_lists)")] string listId,
         [Description("The list's name exactly as get_lists shows it. Shown in the permission prompt so the user can confirm the right list; not sent to the API.")] string listName,
@@ -172,7 +172,7 @@ public sealed class ListonicTools(IListonicApi api, ILogger<ListonicTools> logge
         "\"I bought X\" = tick it off, do not delete. " +
         "Send only the fields to change; omitted or null fields stay as they are; send amount 0 and unit \"\" to clear the quantity. " +
         "Get itemIds from get_items. Items can't be moved between lists - add to target list and delete from source. " +
-        "Batch: send all items to change in one call. Returns the updated items in get_items format.")]
+        "Batch: send all items to change in one call. Returns the updated items in get_items format, or \"Updated N item(s).\" if they couldn't be read back (call get_items to see the list).")]
     public Task<string> EditItemsAsync(
         [Description("The list ID (from get_lists)")] string listId,
         [Description("The list's name exactly as get_lists shows it. Shown in the permission prompt so the user can confirm the right list; not sent to the API.")] string listName,
@@ -225,7 +225,7 @@ public sealed class ListonicTools(IListonicApi api, ILogger<ListonicTools> logge
         "Permanently delete items from a list; this can't be undone. To mark something as bought, tick it off with edit_items instead. " +
         "Use this when the user wants an item gone (added by mistake, no longer needed) or asks to clear bought items - then delete only the checked ones. " +
         "Before deleting more than a few items or emptying a whole list, confirm with the user. " +
-        "Get itemIds from get_items. Always pass confirmName alongside each itemId. Returns the deleted items in get_items format; ids that aren't on the list are listed separately and nothing is deleted for them.")]
+        "Get itemIds from get_items. Always pass confirmName alongside each itemId. Returns the deleted items in get_items format (\"No items deleted.\" when none was on the list); ids that aren't on the list are listed separately and nothing is deleted for them.")]
     public Task<string> DeleteItemsAsync(
         [Description("The list ID (from get_lists)")] string listId,
         [Description("The list's name exactly as get_lists shows it. Shown in the permission prompt so the user can confirm the right list; not sent to the API.")] string listName,
