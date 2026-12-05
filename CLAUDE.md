@@ -28,7 +28,8 @@ When adding or changing any setting:
    (prod + human-readable `simple` console logging block) — operators configure the server here, via
    environment variables (`Section__Key`). Keep a commented reference block with the default values so
    every knob is visible in one place. Secrets go in `.env` (see `src/ListonicMcp/docker/.env.example`), never in compose.
-5. **Document in README** — every operator-facing setting should be described.
+5. **Document in `docs/CONFIGURATION.md`** — every operator-facing setting should be described (the README stays
+   user-facing: what it is, what it can do, running, hosting; technical detail goes to `docs/`).
 
 ## Debugging API / MCP issues — use Listonic.Sandbox
 
@@ -117,7 +118,7 @@ I --method prompts/get --prompt-name bought --prompt-args list=Zakupy
   `npx -y @modelcontextprotocol/inspector --cli --method tools/list -e Listonic__Email=… -e Listonic__Password=… dotnet run --project src/ListonicMcp -- --stdio 2>/dev/null`.
 - Same safety rules as the sandbox: read-only calls freely; write calls only against a `[test] ` list.
 - For the OAuth sign-in page and other UI, use the Inspector web UI (`npx @modelcontextprotocol/inspector`,
-  transport Streamable HTTP) — see README.
+  transport Streamable HTTP) — see `docs/DEVELOPMENT.md`.
 
 ## Live API tests = the API contract
 
