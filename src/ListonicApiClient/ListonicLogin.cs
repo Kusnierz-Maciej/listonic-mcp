@@ -40,15 +40,13 @@ public static class ListonicLogin
                 logger?.LogWarning("Listonic login failed with an API error ({Detail}); not a credential failure.", outcome.Detail);
             return outcome;
         }
-        catch (HttpRequestException ex)
+        // Refit wraps transport errors (ApiRequestException), so look through the chain.
+        catch (Exception ex) when (!ct.IsCancellationRequested && ListonicAuthErrors.Find<HttpRequestException>(ex) is not null)
         {
-            logger?.LogWarning(ex, "Listonic login failed with a transport error; treating as an API error.");
-            return LoginOutcome.Api("transport error");
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            logger?.LogWarning("Listonic login timed out; treating as an API error.");
-            return LoginOutcome.Api("timeout");
+            var timeout = ListonicAuthErrors.Find<ListonicTimeoutException>(ex) is not null;
+            logger?.LogWarning(ex, "Listonic login got no answer ({Reason}); treating as an API error.",
+                timeout ? "timeout" : "transport error");
+            return LoginOutcome.Api(timeout ? "timeout" : "transport error");
         }
     }
 

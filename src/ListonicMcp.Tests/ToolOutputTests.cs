@@ -159,6 +159,17 @@ public class SilentApiCasesTests
     }
 
     [Test]
+    public async Task AddItems_RereadFails_StillReportsTheAdd()
+    {
+        // The add went through: an error here would make the model add the items a second time.
+        _api.GetItemsAsync("1", Arg.Any<CancellationToken>()).Returns(
+            _ => Task.FromResult<List<ListonicApiClient.Models.Items.ShoppingItem>>([]),
+            _ => Task.FromException<List<ListonicApiClient.Models.Items.ShoppingItem>>(new HttpRequestException("dropped")));
+
+        await Assert.That(await Tools.AddItemsAsync("1", "Zakupy", [new("chleb")])).IsEqualTo("Added 1 item(s).");
+    }
+
+    [Test]
     public async Task AddItems_NoItems_CallsNothing()
     {
         await Assert.That(await Tools.AddItemsAsync("1", "Zakupy", [])).IsEqualTo("No items added.");

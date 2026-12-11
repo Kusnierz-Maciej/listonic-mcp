@@ -109,3 +109,23 @@ all `[test] ` lists are swept once when the run starts (crash recovery) and afte
 All calls (login included) go through one token bucket: by default burst 15, then one request every 0.5 s
 (`RateLimit__TokenLimit` / `RateLimit__ReplenishmentPeriod`).
 Requests over the limit wait in a queue; they never fail.
+
+## Timeouts and retries
+
+`ListonicResilience` (`src/ListonicApiClient`), on both the API and the login client. Order: auth handler → retry →
+rate limit → attempt timeout → network, so every attempt takes a rate-limit permit and time spent queuing isn't
+counted.
+
+- One attempt: 3 s, response body included. Up to 2 retries, pauses from about 0.2 s up to 0.5 s with jitter. Worst case
+  3 × 3 s + 2 × 0.5 s = **10 s per API call**. An expired token adds a login and a second send.
+- Measured 2026-12-11 (177 sandbox calls, time to response headers): median 79 ms, p95 434 ms, slowest 671 ms (a login).
+
+| Call | Never connected | Timeout, dropped connection, `5xx`, `408` |
+|---|---|---|
+| `GET`, `PATCH` | retry | retry |
+| login | retry once | retry once |
+| `POST`, `DELETE` | retry | no retry: a repeated `POST` could add things twice, a repeated `DELETE` answers "not found" although the first one worked |
+
+`429` and other `4xx` are never retried, and `Retry-After` is ignored (it could exceed the limit). When a `POST` or
+`DELETE` ends in a timeout, dropped connection or `5xx`, the tool says the change may or may not have been made and asks
+to check the list first (outcome `uncertain`). Settings: [CONFIGURATION.md](CONFIGURATION.md).

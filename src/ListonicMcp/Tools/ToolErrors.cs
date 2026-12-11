@@ -24,6 +24,11 @@ internal static class ToolErrors
         "connector in the AI client's settings (disconnect and connect it again), or update the credentials " +
         "it uses, then retry.";
 
+    /// <summary>A create/add/delete whose result is unknown: a blind retry could duplicate it.</summary>
+    public const string Uncertain =
+        "Listonic didn't confirm the change, so it may or may not have been made. Don't repeat it yet: call " +
+        "get_lists / get_items to check, and only redo what is missing.";
+
     public static async Task<string> GuardAsync(string tool, ILogger logger, Func<Task<string>> body)
     {
         try
@@ -49,7 +54,15 @@ internal static class ToolErrors
             return new("credentials_rejected", CredentialsRejected);
 
         if (ListonicAuthErrors.Find<ApiException>(ex) is { } api)
-            return FromStatus(api.StatusCode);
+            return (int)api.StatusCode >= 500 && (api.HttpMethod == HttpMethod.Post || api.HttpMethod == HttpMethod.Delete)
+                ? new("uncertain", Uncertain)
+                : FromStatus(api.StatusCode);
+
+        if (ListonicAuthErrors.Find<ListonicUncertainWriteException>(ex) is not null)
+            return new("uncertain", Uncertain);
+
+        if (ListonicAuthErrors.Find<ListonicTimeoutException>(ex) is not null)
+            return new("timeout", "Listonic didn't answer in time. Try again in a moment.");
 
         if (ListonicAuthErrors.Find<HttpRequestException>(ex) is not null)
             return new("unavailable",

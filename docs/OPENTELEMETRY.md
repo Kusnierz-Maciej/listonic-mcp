@@ -84,7 +84,7 @@ Long lists are capped at 20 values (the count tag has the full size); no passwor
 | `listonic.outcome` | Error? |
 |---|---|
 | `ok`, `created`, `added`, `edited`, `deleted`, `renamed` | no |
-| `not_found`, `forbidden`, `credentials_rejected`, `rate_limited`, `unavailable`, `rejected_request` | yes |
+| `not_found`, `forbidden`, `credentials_rejected`, `rate_limited`, `unavailable`, `timeout`, `uncertain` (a create/add/delete Listonic didn't confirm), `rejected_request` | yes |
 
 **One trace per chat turn.** If the client propagates W3C trace context — `traceparent` in `params._meta`
 (SEP-414) or the HTTP `traceparent` header — the server continues the client's trace, so all tool calls of one turn
@@ -108,7 +108,8 @@ Claude Code also sends `claudecode/toolUseId` in `_meta`: an id per tool call, n
 ```
 
 A `401` from Listonic adds a `listonic.token_rejected_retrying` event to the tool span (explains the
-duplicate HTTP span that follows the re-login).
+duplicate HTTP span that follows the re-login). Each retry after a timeout, transport error or `5xx` adds a
+`listonic.retrying` event (`url.path`, `reason`).
 
 Useful TraceQL:
 

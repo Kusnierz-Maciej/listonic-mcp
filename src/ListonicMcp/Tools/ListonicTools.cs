@@ -131,9 +131,19 @@ public sealed class ListonicTools(IListonicApi api, ILogger<ListonicTools> logge
             }, ct);
         }
 
-        List<ShoppingItem> after;
+        // The items are in by now: a failed re-read must not look like a failed add, or the model adds them again.
+        var after = before;
         using (ListonicTelemetry.Phase("listonic.items.reread"))
-            after = await api.GetItemsAsync(listId, ct);
+        {
+            try
+            {
+                after = await api.GetItemsAsync(listId, ct);
+            }
+            catch (Exception ex) when (ToolErrors.Map(ex) is not null)
+            {
+                logger.LogWarning(ex, "add_items [{ListId}]: added, but the list couldn't be read back", listId);
+            }
+        }
         var added = NewRows(before, after, [.. items.Select(i => i.Name)]);
 
         ListonicTelemetry.Tag(ListonicTelemetry.Tags.ItemsAffected, items.Count);

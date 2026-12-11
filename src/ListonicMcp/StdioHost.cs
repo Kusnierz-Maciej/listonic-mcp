@@ -24,7 +24,8 @@ public static class StdioHost
         builder.Services.AddSingleton<IValidateOptions<StdioCredentialsOptions>, StdioCredentialsOptionsValidator>();
         builder.Services.AddTransient<IListonicCredentialProvider, ConfigurationCredentialProvider>();
         builder.Services.AddListonicApiClient(
-            rateLimit: builder.Configuration.GetSection(ListonicRateLimitOptions.Section));
+            rateLimit: builder.Configuration.GetSection(ListonicRateLimitOptions.Section),
+            resilience: builder.Configuration.GetSection(ListonicResilienceOptions.Section));
 
         builder.Services
             .AddMcpServer(options =>

@@ -73,7 +73,8 @@ if (telemetry.Enabled)
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddTransient<IListonicCredentialProvider, HttpContextCredentialProvider>();
 builder.Services.AddListonicApiClient(
-    rateLimit: builder.Configuration.GetSection(ListonicRateLimitOptions.Section));
+    rateLimit: builder.Configuration.GetSection(ListonicRateLimitOptions.Section),
+    resilience: builder.Configuration.GetSection(ListonicResilienceOptions.Section));
 
 // OAuth authorization: API-key allowlist + encrypted stateless tokens carrying the Listonic credentials.
 // SecurityOptionsValidator fails startup on a missing/placeholder/short TokenSecret or an empty

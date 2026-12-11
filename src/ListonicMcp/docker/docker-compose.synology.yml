@@ -20,6 +20,11 @@ services:
       # Client-side rate limit on every Listonic call (burst, then one call per period). Loosen at your own risk.
       #- RateLimit__TokenLimit=15
       #- RateLimit__ReplenishmentPeriod=00:00:00.5
+      # Time limit of one attempt at a Listonic call, and retries after temporary failures (0 = off). Worst case per
+      # call: (1 + MaxRetries) x AttemptTimeout + MaxRetries x MaxRetryDelay = 10 s with the defaults.
+      #- Resilience__AttemptTimeout=00:00:03
+      #- Resilience__MaxRetries=2
+      #- Resilience__MaxRetryDelay=00:00:00.5
       # OAuth lifetimes: code = one-time code from a successful sign-in until the client swaps it for tokens
       # (not the time to fill in the form); access = per-call token, renewed silently; refresh = how long a
       # client may stay idle before signing in again.
